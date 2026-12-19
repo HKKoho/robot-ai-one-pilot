@@ -54,6 +54,7 @@ The game's answers are **never written by hand**: each card is run through the r
 | | |
 |---|---|
 | [study/PROTOCOL.md](study/PROTOCOL.md) | Research questions, design, honest limits, timeline, data protection |
+| [study/TRYOUT.md](study/TRYOUT.md) | **Start here:** a tryout with 2–3 students, and the go / no-go checklist |
 | [study/SESSIONS.md](study/SESSIONS.md) | The four 45-minute sessions |
 | [study/assessment/](study/assessment/) | Written test with rubric; paper answer sheet; observation sheet (English and 繁體中文) |
 | [study/consent/](study/consent/) | Parent information and consent; student assent (English and 繁體中文) |

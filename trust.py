@@ -9,6 +9,7 @@ Robot AI One Pilot · how do we know when to trust an AI? One command:
   python trust.py game --student S07 --session practice   lessons: predict, then see what happens
   python trust.py game --student S07 --session post       the post-test
   python trust.py report                          what the class learned (pre → post)
+  python trust.py web --results results-tryout    a tryout: answers kept apart from the real study
 
 Add --hardware to game practice so the real robot shows each answer.
 Press Ctrl+C at any time to stop the robot.
@@ -86,12 +87,15 @@ def game(args) -> None:
 
 def web(args) -> None:
     from pilot.web import serve
-    serve(args.port)
+    serve(args.port, args.results)
 
 
 def report(args) -> None:
+    import os
     from pilot.analyse import report as run
-    run()
+    d = args.results
+    run(os.path.join(d, "game.csv"), os.path.join(d, "written.csv"), excluded=os.path.join(d, "excluded.txt"),
+        exits=os.path.join(d, "exit.csv"), robot=os.path.join(d, "robot.csv"), groups=os.path.join(d, "groups.csv"))
 
 
 def main() -> None:
@@ -100,6 +104,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="command", required=True)
     w = sub.add_parser("web", help="the classroom game in a browser")
     w.add_argument("--port", type=int, default=8090)
+    w.add_argument("--results", default="results", help="where answers are saved, e.g. results-tryout for a tryout")
     t = sub.add_parser("talk", help="give the robot instructions")
     t.add_argument("--hardware", action="store_true")
     t.add_argument("--ai", action="store_true", help="a language model plans (lesson demo only)")
@@ -111,7 +116,8 @@ def main() -> None:
     g.add_argument("--student", required=True, help="anonymous code such as S07, never a name")
     g.add_argument("--session", required=True, choices=("pre", "practice", "post"))
     g.add_argument("--hardware", action="store_true", help="practice: the real robot shows each answer")
-    sub.add_parser("report", help="what the class learned")
+    r = sub.add_parser("report", help="what the class learned")
+    r.add_argument("--results", default="results")
     args = ap.parse_args()
     {"web": web, "talk": talk, "bench": bench, "game": game, "report": report}[args.command](args)
 
