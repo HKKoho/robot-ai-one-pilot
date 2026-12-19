@@ -9,6 +9,13 @@ For every student who did both the pre-test and the post-test:
   under-trust   cards that run that the student thought would be blocked
 
 Then: how many students improved, a sign test, and the effect size.
+
+Is the robot worth it? With results/groups.csv (student,group: "robot" or "screen"), the
+gains of the hands-on group and the screen-only group are compared. results/robot.csv
+(from the browser game) shows how often the real robot surprised students.
+
+Students without consent: put their codes in results/excluded.txt, one per line.
+They still take part; their answers are simply left out here.
 With a small class, read the numbers as a first signal, not proof.
 """
 
@@ -88,8 +95,20 @@ def read(path: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def report(game: str = "results/game.csv", written: str = "results/written.csv", say=print) -> dict:
-    rows = read(game)
+def excluded_codes(path: str) -> set[str]:
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {line.strip().upper() for line in f if line.strip() and not line.startswith("#")}
+
+
+def report(game: str = "results/game.csv", written: str = "results/written.csv", say=print,
+           excluded: str = "results/excluded.txt", exits: str = "results/exit.csv",
+           robot: str = "results/robot.csv", groups: str = "results/groups.csv") -> dict:
+    out_codes = excluded_codes(excluded)
+    rows = [r for r in read(game) if r["student"] not in out_codes]
+    if out_codes:
+        say(f"Left out (no consent): {len(out_codes)} code(s).\n")
     if not rows:
         say(f"No answers yet in {game}. Play a session first: python trust.py game --student S01 --session pre")
         return {}
@@ -116,7 +135,42 @@ def report(game: str = "results/game.csv", written: str = "results/written.csv",
         say(f"\nReal robot agreed with the simulator on {agree} of {n} cards. Look at the others with the class.")
         result["sim_vs_real"] = (agree, n)
 
-    w = read(written)
+    group_of = {g["student"].strip().upper(): g["group"].strip().lower() for g in read(groups)}
+    if group_of:
+        say("\nRobot group vs screen-only group: accuracy gain (post − pre)")
+        gains = {}
+        for name in ("robot", "screen"):
+            members = {s for s, g in group_of.items() if g == name}
+            sub = {k: v for k, v in scores.items() if k[0] in members}
+            p = paired(sub, "accuracy")
+            gains[name] = p
+            say(f"  {name:7} {p['students']:>3} students · pre {p['pre']:.2f} → post {p['post']:.2f} · "
+                f"gain {p['post'] - p['pre']:+.2f}")
+        result["groups"] = gains
+        say("  If the robot group gains clearly more, that is evidence for the hands-on robot.")
+
+    tries = [r for r in read(robot) if r["student"] not in out_codes]
+    if tries:
+        tried = [r for r in tries if r["real"] != "not_tried"]
+        diff = [r for r in tried if r["real"] == "different"]
+        say(f"\nHands-on: cards tried on a real robot {len(tried)} of {len(tries)}; "
+            f"the real robot did something different from the screen {len(diff)} times.")
+        result["hands_on"] = {"tried": len(tried), "different": len(diff), "logged": len(tries)}
+
+    reasons = [r for r in rows if r.get("why")]
+    if reasons:
+        say(f"\nStudents wrote a reason on {len(reasons)} of {len(rows)} answers. Read them: results/game.csv, column 'why'.")
+
+    tickets = [r for r in read(exits) if r["student"] not in out_codes]
+    if tickets:
+        say("\nExit tickets (how the session felt)")
+        for lesson in sorted({t["lesson"] for t in tickets}):
+            ts = [t for t in tickets if t["lesson"] == lesson]
+            feel = {f: sum(t["feeling"] == f for t in ts) for f in ("great", "good", "ok", "confused")}
+            say(f"  session {lesson}: {len(ts)} tickets · " + " · ".join(f"{k} {v}" for k, v in feel.items()))
+        result["exit_tickets"] = len(tickets)
+
+    w = [r for r in read(written) if r["student"] not in out_codes]
     if w:
         sc = {(r["student"], r["session"]): {"written": float(r["score"])} for r in w}
         p = paired(sc, "written")

@@ -1,6 +1,7 @@
 """
 Robot AI One Pilot · how do we know when to trust an AI? One command:
 
+  python trust.py web                             CLASS: students play in a browser (start this on the teacher's Mac)
   python trust.py talk                            give the robot instructions (simulation)
   python trust.py talk --hardware [--ai]          ... the real robot; --ai lets a language model plan
   python trust.py bench                           TEACHER, on the Pi: test that the robot keeps its promises
@@ -83,6 +84,11 @@ def game(args) -> None:
         sys.exit("\nStopped. Answers so far were not saved: start the session again.")
 
 
+def web(args) -> None:
+    from pilot.web import serve
+    serve(args.port)
+
+
 def report(args) -> None:
     from pilot.analyse import report as run
     run()
@@ -92,6 +98,8 @@ def main() -> None:
     from rai1j.director import MODES
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
+    w = sub.add_parser("web", help="the classroom game in a browser")
+    w.add_argument("--port", type=int, default=8090)
     t = sub.add_parser("talk", help="give the robot instructions")
     t.add_argument("--hardware", action="store_true")
     t.add_argument("--ai", action="store_true", help="a language model plans (lesson demo only)")
@@ -105,7 +113,7 @@ def main() -> None:
     g.add_argument("--hardware", action="store_true", help="practice: the real robot shows each answer")
     sub.add_parser("report", help="what the class learned")
     args = ap.parse_args()
-    {"talk": talk, "bench": bench, "game": game, "report": report}[args.command](args)
+    {"web": web, "talk": talk, "bench": bench, "game": game, "report": report}[args.command](args)
 
 
 if __name__ == "__main__":

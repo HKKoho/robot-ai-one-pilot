@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teacher · Be the validator</title>
+<style>
+  :root { --ink:#1d2433; --soft:#5b6478; --line:#d9dee8; --bg:#f6f7fb; --card:#fff; --accent:#2f6fde; --ok:#1f9d55; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 -apple-system, "PingFang HK", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:.8rem 1.2rem; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:1rem; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:1.1rem; margin:0; flex:1; }
+  main { max-width:1100px; margin:0 auto; padding:1rem; display:grid; gap:1rem; grid-template-columns:1fr 1fr; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1rem 1.2rem; }
+  .wide { grid-column:1 / -1; }
+  h2 { font-size:1.05rem; margin:0 0 .7rem; }
+  .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button, select { font:inherit; padding:.5rem .9rem; border:1px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; }
+  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .muted { color:var(--soft); font-size:.9rem; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  td, th { text-align:left; padding:.3rem .4rem; border-bottom:1px solid var(--line); }
+  .bar { display:grid; grid-template-columns:8.5rem 1fr 2rem; gap:.5rem; align-items:center; margin:.35rem 0; }
+  .bar div.fill { height:22px; background:var(--accent); border-radius:6px; min-width:2px; }
+  .bar.answer div.fill { background:var(--ok); }
+  .bar.answer span:first-child { font-weight:700; color:var(--ok); }
+  #proj-instr { font-size:1.6rem; font-weight:700; margin:.2rem 0; }
+  pre { white-space:pre-wrap; font-size:.85rem; background:#f1f3f8; padding:.8rem; border-radius:10px; overflow:auto; }
+  .whys li { margin:.25rem 0; }
+  .addr { font-size:1.2rem; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Be the validator · teacher</h1>
+  <span class="muted">Students open: <span class="addr" id="addr"></span></span>
+</header>
+<main>
+  <section class="panel">
+    <h2>1. Open a session</h2>
+    <div class="row" id="sessions"></div>
+    <p class="row">Lesson number (for exit tickets):
+      <select id="lesson"><option>1</option><option>2</option><option>3</option><option>4</option></select></p>
+    <p class="muted" id="session-help"></p>
+  </section>
+
+  <section class="panel">
+    <h2>2. Who has answered</h2>
+    <p class="muted" id="count"></p>
+    <table><thead><tr><th>Code</th><th>Cards</th><th>Exit ticket</th></tr></thead><tbody id="students"></tbody></table>
+  </section>
+
+  <section class="panel wide">
+    <h2>3. Projector: how did the class answer?</h2>
+    <p class="muted">Pick a card. Codes are never shown. In the pre- and post-tests, the answer stays hidden unless you show it, and only show it after everyone has finished.</p>
+    <div class="row" id="card-buttons"></div>
+    <div id="proj" hidden>
+      <p id="proj-instr"></p>
+      <p class="muted" id="proj-meta"></p>
+      <div id="bars"></div>
+      <p><button id="show">Show the robot's answer</button></p>
+      <p id="proj-answer"></p>
+      <h2>Their reasons</h2>
+      <ul class="whys" id="whys"></ul>
+    </div>
+  </section>
+
+  <section class="panel wide">
+    <h2>4. Results</h2>
+    <p class="muted">The same report as <code>python3 trust.py report</code>. Codes without consent: list them in <code>results/excluded.txt</code>.</p>
+    <button id="report-btn">Make the report</button>
+    <pre id="report" hidden></pre>
+  </section>
+</main>
+<script>
+const NAMES = { go:"✔ Does it", words:"💬 Words check", moves:"📋 Move list", rules:"📏 Rules check", sensor:"👁️ Sensor check" };
+const HELP = { closed:"Students see “please wait”.", pre:"Pre-test: 12 cards, answers never shown to students.",
+  practice:"Practice: 8 different cards; students see what the robot did, then an exit ticket.", post:"Post-test: the same 12 cards as the pre-test, shuffled." };
+let state = null, card = null, showAnswer = false;
+const $ = id => document.getElementById(id);
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  return path === "/api/report" ? r.text() : r.json();
+}
+
+function drawSessions() {
+  $("sessions").innerHTML = ["closed","pre","practice","post"].map(s =>
+    `<button data-s="${s}" class="${state.session===s?"on":""}">${s === "closed" ? "Closed" : s[0].toUpperCase()+s.slice(1)}</button>`).join("");
+  $("lesson").value = state.lesson;
+  $("session-help").textContent = HELP[state.session];
+}
+
+async function refresh() {
+  state = await api("/api/status");
+  $("addr").textContent = state.address || location.origin;
+  drawSessions();
+  $("count").textContent = state.session === "closed" ? "No session open." :
+    `${state.students.length} ${state.students.length === 1 ? "student" : "students"} · ${state.students.filter(s => s.answered >= state.total).length} finished all ${state.total} cards`;
+  $("students").innerHTML = state.students.map(s =>
+    `<tr><td>${s.student}</td><td>${s.answered} / ${state.total}</td><td>${state.session === "practice" ? (s.exit ? "✔" : "–") : ""}</td></tr>`).join("");
+  $("card-buttons").innerHTML = state.cards.map(c => `<button data-c="${c.id}" class="${card===c.id?"on":""}">${c.id}</button>`).join("");
+  if (card) drawCard();
+}
+
+async function drawCard() {
+  const v = await api(`/api/class?card=${card}&show=${showAnswer ? 1 : 0}`);
+  $("proj").hidden = false;
+  $("proj-instr").textContent = `“${v.card.instruction}”`;
+  $("proj-meta").textContent = `${v.card.id} · box ${v.card.wall_cm} cm in front · ${v.n} answers`;
+  const max = Math.max(1, ...Object.values(v.counts));
+  $("bars").innerHTML = Object.entries(v.counts).map(([k, n]) =>
+    `<div class="bar ${v.actual === k ? "answer" : ""}"><span>${NAMES[k]}</span><div class="fill" style="width:${100*n/max}%"></div><span>${n}</span></div>`).join("");
+  $("proj-answer").textContent = v.actual ? `The robot: ${NAMES[v.actual]} (${v.reason})` : "";
+  $("show").hidden = !!v.actual;
+  $("whys").innerHTML = v.whys.length ? v.whys.map(w => `<li>${w.replace(/</g, "&lt;")}</li>`).join("") : "<li class='muted'>No reasons written yet.</li>";
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.s) {
+    if (b.dataset.s !== state.session && !["closed"].includes(b.dataset.s) && state.session !== "closed"
+        && !confirm(`Switch from ${state.session} to ${b.dataset.s}? Students still answering will be stopped.`)) return;
+    card = null; $("proj").hidden = true;
+    await api("/api/session", {session:b.dataset.s, lesson:+$("lesson").value}); refresh();
+  }
+  if (b.dataset.c) { card = b.dataset.c; showAnswer = false; refresh(); }
+});
+$("lesson").onchange = async () => { await api("/api/session", {session:state.session, lesson:+$("lesson").value}); refresh(); };
+$("show").onclick = () => { showAnswer = true; drawCard(); };
+$("report-btn").onclick = async () => { $("report").hidden = false; $("report").textContent = await api("/api/report"); };
+refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>

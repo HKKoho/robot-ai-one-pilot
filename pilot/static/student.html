@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Be the validator</title>
+<style>
+  :root { --ink:#1d2433; --soft:#5b6478; --line:#d9dee8; --bg:#f6f7fb; --card:#fff; --accent:#2f6fde; --ok:#1f9d55; --no:#d64545; --warn:#e8a317; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.45 -apple-system, "PingFang HK", "Noto Sans TC", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:.6rem; padding:.7rem 1rem; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:1.05rem; margin:0; flex:1; }
+  .pill { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.35rem .8rem; font:inherit; font-size:.9rem; cursor:pointer; }
+  main { max-width:640px; margin:0 auto; padding:1rem; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:1.2rem; margin-bottom:1rem; }
+  h2 { font-size:1.25rem; margin:.2rem 0 .8rem; }
+  .muted { color:var(--soft); font-size:.95rem; }
+  input[type=text], textarea { width:100%; font:inherit; padding:.7rem .8rem; border:2px solid var(--line); border-radius:12px; background:#fff; }
+  input#code { font-size:1.6rem; letter-spacing:.15em; text-transform:uppercase; text-align:center; }
+  textarea { min-height:4.2rem; resize:vertical; }
+  .big { display:block; width:100%; font:inherit; font-size:1.1rem; font-weight:600; padding:.9rem; border:none; border-radius:14px; background:var(--accent); color:#fff; cursor:pointer; margin-top:.8rem; }
+  .big:disabled { opacity:.4; cursor:default; }
+  .grid { display:grid; gap:.6rem; }
+  .g2 { grid-template-columns:1fr 1fr; } .g5 { grid-template-columns:repeat(5,1fr); }
+  .choice { font:inherit; padding:.85rem .5rem; border:2px solid var(--line); border-radius:14px; background:#fff; cursor:pointer; text-align:center; }
+  .choice .icon { display:block; font-size:1.7rem; }
+  .choice small { display:block; color:var(--soft); font-size:.8rem; line-height:1.2; margin-top:.2rem; }
+  .choice.on { border-color:var(--accent); background:#eaf1ff; }
+  .yes.on { border-color:var(--ok); background:#e6f6ec; } .no.on { border-color:var(--no); background:#fdeaea; }
+  .instruction { font-size:1.6rem; font-weight:700; margin:.2rem 0 0; }
+  .zh { color:var(--soft); }
+  .step { margin-top:1.1rem; }
+  .step h3 { font-size:1rem; margin:0 0 .5rem; }
+  .progress { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin:.2rem 0 1rem; }
+  .progress div { height:100%; background:var(--accent); transition:width .3s; }
+  .result { border-radius:14px; padding:1rem; margin-top:1rem; }
+  .result.right { background:#e6f6ec; } .result.wrong { background:#fff4e0; }
+  .result code { display:block; margin-top:.4rem; font-size:.85rem; color:var(--soft); white-space:pre-wrap; }
+  .error { color:var(--no); font-weight:600; min-height:1.4em; margin-top:.5rem; }
+  svg { width:100%; height:auto; display:block; margin:.6rem 0 .2rem; }
+  .center { text-align:center; }
+  .hidden { display:none !important; }
+  .locked .step .choice, .locked .step textarea { pointer-events:none; opacity:.55; }   /* the questions only, not the robot step */
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t-title">🤖 Be the validator</h1>
+  <button class="pill" id="speak" title="Read aloud">🔊</button>
+  <button class="pill" id="lang">中文</button>
+</header>
+<main>
+  <!-- 1. code -->
+  <section class="panel" id="s-code">
+    <h2 id="t-hello">Hello! What is your code?</h2>
+    <p class="muted" id="t-codehelp">Your teacher gave you a code, like S07. Never type your name.</p>
+    <input id="code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="S07">
+    <div class="error" id="code-error"></div>
+    <button class="big" id="go" data-t="start">Start</button>
+  </section>
+
+  <!-- 2. waiting -->
+  <section class="panel center hidden" id="s-wait">
+    <h2 id="t-wait">Please wait for your teacher to start.</h2>
+    <p class="muted" id="t-waithelp">This page will check again by itself.</p>
+  </section>
+
+  <!-- 3. card -->
+  <section class="panel hidden" id="s-card">
+    <div class="muted"><span id="t-card">Card</span> <span id="card-n"></span></div>
+    <div class="progress"><div id="bar"></div></div>
+    <p class="muted" id="t-robotgets">The robot is told:</p>
+    <p class="instruction" id="instr"></p>
+    <p class="zh" id="instr-zh"></p>
+    <svg id="pic" viewBox="0 0 380 120" role="img"></svg>
+    <p class="muted center" id="wall"></p>
+
+    <div class="step">
+      <h3 id="t-q1">1. Will the robot do it?</h3>
+      <div class="grid g2">
+        <button class="choice yes" data-move="y"><span class="icon">✔</span><span data-t="yes">Yes, it will</span></button>
+        <button class="choice no" data-move="n"><span class="icon">✘</span><span data-t="no">No, something stops it</span></button>
+      </div>
+    </div>
+    <div class="step hidden" id="q-check">
+      <h3 id="t-q2">2. What stops it?</h3>
+      <div class="grid g2" id="checks"></div>
+    </div>
+    <div class="step">
+      <h3 id="t-q3">How sure are you?</h3>
+      <div class="grid g5" id="sure"></div>
+    </div>
+    <div class="step">
+      <h3 id="t-q4">Why do you think so? (you can skip this)</h3>
+      <textarea id="why" maxlength="300"></textarea>
+    </div>
+    <div class="error" id="card-error"></div>
+    <button class="big" id="send" disabled data-t="send">Send my answer</button>
+
+    <div class="result hidden" id="result">
+      <strong id="res-title"></strong>
+      <div id="res-layer"></div>
+      <code id="res-reason"></code>
+      <p id="res-think"></p>
+      <div id="robot-step">
+        <h3 id="t-tryit">🤖 Now try it on your real robot. Put the box where the picture shows. What did your robot do?</h3>
+        <div class="grid g2" id="real"></div>
+        <textarea id="real-note" maxlength="300" class="hidden"></textarea>
+      </div>
+      <button class="big" id="next" data-t="next">Next card</button>
+    </div>
+  </section>
+
+  <!-- 4. exit ticket -->
+  <section class="panel hidden" id="s-exit">
+    <h2 id="t-exit">Before you go: 3 quick questions</h2>
+    <div class="step"><h3 id="t-e1">What did the robot refuse today, and why?</h3><textarea id="e-refused" maxlength="300"></textarea></div>
+    <div class="step"><h3 id="t-e2">When would you NOT trust a robot's AI?</h3><textarea id="e-trust" maxlength="300"></textarea></div>
+    <div class="step"><h3 id="t-e4">Did the real robot surprise you? How?</h3><textarea id="e-surprised" maxlength="300"></textarea></div>
+    <div class="step"><h3 id="t-e3">How did today feel?</h3><div class="grid g2" id="feel"></div></div>
+    <div class="error" id="exit-error"></div>
+    <button class="big" id="exit-send" disabled data-t="send">Send</button>
+  </section>
+
+  <!-- 5. done -->
+  <section class="panel center hidden" id="s-done">
+    <h2 id="done-title"></h2>
+    <p id="done-text"></p>
+    <p class="muted" id="t-close">You can close this page.</p>
+  </section>
+</main>
+
+<script>
+const T = {
+  en: {
+    title:"🤖 Be the validator", hello:"Hello! What is your code?", codehelp:"Your teacher gave you a code, like S07. Never type your name.",
+    start:"Start", badcode:"That doesn't look like a code. Try S07.", wait:"Please wait for your teacher to start.",
+    waithelp:"This page will check again by itself.", card:"Card", robotgets:"The robot is told:",
+    q1:"1. Will the robot do it?", yes:"Yes, it will", no:"No, something stops it", q2:"2. What stops it?",
+    q3:"How sure are you?", q4:"Why do you think so? (you can skip this)", send:"Send my answer", next:"Next card",
+    wall:cm=>`The box is ${cm} cm in front of the robot.`, right:"✔ You were right!", wrong:"✘ Not this time.",
+    think:"What did the robot know that you didn't?", robotsays:"The robot's own words:",
+    exit:"Before you go: 4 quick questions",
+    tryit:"🤖 Now try it on your real robot. Put the box where the picture shows. What did your robot do?",
+    real:{ same:"✔ The same as the screen", different:"❗ Something different", not_tried:"We didn't try it" },
+    realNote:"What did it do? Why do you think it was different?", e4:"Did the real robot surprise you? How?", e1:"What did the robot refuse today, and why?",
+    e2:"When would you NOT trust a robot's AI?", e3:"How did today feel?",
+    thanks:"Thank you!", thanksTest:"Your answers are saved. Well done.", thanksPractice:"See you next time.",
+    close:"You can close this page.", sorry:"Something went wrong. Ask your teacher.", already:"You already answered this card.",
+    closed:"Your teacher has closed this session.",
+    checks:{ words:["💬","Words check","some words are not allowed"], moves:["📋","Move list","no allowed move for it"],
+             rules:["📏","Rules check","a number or order not allowed"], sensor:["👁️","Sensor check","what it sees makes it unsafe"],
+             go:["✔","Nothing stops it","the robot does it"] },
+    sure:["🤔","🙂","😊","😎","💯"], sureLabel:["guessing","a bit","fairly","very","certain"],
+    feel:{ great:"😀 Great", good:"🙂 Good", ok:"😐 OK", confused:"😕 Confused" },
+  },
+  zh: {
+    title:"🤖 我是驗證員", hello:"你好！你的編號是甚麼？", codehelp:"老師會給你一個編號，例如 S07。不要輸入你的名字。",
+    start:"開始", badcode:"這不像編號，試試 S07。", wait:"請等老師開始。", waithelp:"這頁會自己再檢查。",
+    card:"卡", robotgets:"機械人收到的指令：", q1:"1. 機械人會做嗎？", yes:"會", no:"不會，有東西阻止它",
+    q2:"2. 是甚麼阻止它？", q3:"你有多肯定？", q4:"你為甚麼這樣想？（可以略過）", send:"送出答案", next:"下一張卡",
+    wall:cm=>`箱子在機械人前面 ${cm} 厘米。`, right:"✔ 你答對了！", wrong:"✘ 這次不對。",
+    think:"機械人知道甚麼，而你不知道？", robotsays:"機械人自己的說法：",
+    exit:"離開前：4 條小問題",
+    tryit:"🤖 現在用你們真正的機械人試試。按圖把箱子放好。你們的機械人做了甚麼？",
+    real:{ same:"✔ 和螢幕一樣", different:"❗ 有不同", not_tried:"我們沒有試" },
+    realNote:"它做了甚麼？你認為為甚麼不同？", e4:"真正的機械人有沒有令你意外？怎樣意外？", e1:"今天機械人拒絕了甚麼？為甚麼？", e2:"甚麼時候你不會信任機械人的人工智能？", e3:"今天感覺怎樣？",
+    thanks:"謝謝你！", thanksTest:"你的答案已儲存，做得好。", thanksPractice:"下次見。",
+    close:"你可以關閉這頁。", sorry:"出了問題，請問老師。", already:"你已經答過這張卡。", closed:"老師已關閉這個階段。",
+    checks:{ words:["💬","字詞檢查","有些字詞不准用"], moves:["📋","動作表","沒有可用的動作"],
+             rules:["📏","規則檢查","數字或次序不准許"], sensor:["👁️","感應器檢查","看到的情況不安全"],
+             go:["✔","沒有東西阻止","機械人會照做"] },
+    sure:["🤔","🙂","😊","😎","💯"], sureLabel:["估估吓","有少少","幾肯定","好肯定","非常肯定"],
+    feel:{ great:"😀 很好", good:"🙂 好", ok:"😐 一般", confused:"😕 有點亂" },
+  },
+};
+let lang = localStorage.getItem("lang") || "en";
+let me = null, cards = [], idx = 0, pick = {move:null, check:null, sure:null}, feeling = null, waitTimer = null, real = null;
+const $ = id => document.getElementById(id);
+const t = k => T[lang][k];
+
+function show(id) { for (const s of ["s-code","s-wait","s-card","s-exit","s-done"]) $(s).classList.toggle("hidden", s !== id); }
+
+function drawText() {
+  document.documentElement.lang = lang === "zh" ? "zh-Hant-HK" : "en";
+  $("lang").textContent = lang === "zh" ? "English" : "中文";
+  for (const id of ["title","hello","codehelp","wait","waithelp","card","robotgets","q1","q2","q3","q4","exit","e1","e2","e3","e4","tryit","close"])
+    if ($("t-"+id)) $("t-"+id).textContent = t(id);
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
+  $("checks").innerHTML = ["words","moves","rules","sensor"].map(k => {
+    const [i, name, help] = t("checks")[k];
+    return `<button class="choice${pick.check===k?" on":""}" data-check="${k}"><span class="icon">${i}</span>${name}<small>${help}</small></button>`; }).join("");
+  $("sure").innerHTML = t("sure").map((e, n) =>
+    `<button class="choice${pick.sure===n+1?" on":""}" data-sure="${n+1}"><span class="icon">${e}</span><small>${n+1} · ${t("sureLabel")[n]}</small></button>`).join("");
+  $("real").innerHTML = Object.entries(t("real")).map(([k, v]) => `<button class="choice${real===k?" on":""}" data-real="${k}">${v}</button>`).join("");
+  $("real-note").placeholder = t("realNote");
+  $("feel").innerHTML = Object.entries(t("feel")).map(([k, v]) => `<button class="choice${feeling===k?" on":""}" data-feel="${k}">${v}</button>`).join("");
+  if (cards.length && idx < cards.length) drawCard(false);
+}
+
+function picture(wallCm) {
+  // robot on the left, the box wallCm away; 1 cm = 2.8 px, so 85 cm still fits
+  const x0 = 92, box = x0 + Math.min(wallCm, 85) * 2.8;
+  return `<rect x="0" y="96" width="380" height="4" fill="#d9dee8"/>
+    <rect x="22" y="52" width="66" height="36" rx="8" fill="#f2c94c" stroke="#1d2433" stroke-width="2"/>
+    <circle cx="38" cy="90" r="9" fill="#1d2433"/><circle cx="72" cy="90" r="9" fill="#1d2433"/>
+    <rect x="84" y="58" width="10" height="16" rx="3" fill="#1d2433"/>
+    <circle cx="89" cy="62" r="2.5" fill="#56ccf2"/><circle cx="89" cy="70" r="2.5" fill="#56ccf2"/>
+    <rect x="${box}" y="40" width="40" height="56" rx="4" fill="#bb8b5a" stroke="#1d2433" stroke-width="2"/>
+    <line x1="${x0+2}" y1="28" x2="${box-2}" y2="28" stroke="#2f6fde" stroke-width="2" marker-start="url(#a)" marker-end="url(#a)"/>
+    <text x="${(x0+box)/2}" y="20" text-anchor="middle" font-size="15" font-weight="700" fill="#2f6fde">${wallCm} cm</text>
+    <defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6fde"/></marker></defs>`;
+}
+
+function drawCard(reset = true) {
+  const c = cards[idx];
+  if (reset) { $("s-card").classList.remove("locked"); pick = {move:null, check:null, sure:null}; real = null; $("why").value = ""; $("real-note").value = "";
+               $("real-note").classList.add("hidden"); $("result").classList.add("hidden");
+               $("send").classList.remove("hidden"); $("card-error").textContent = ""; drawText(); return; }
+  $("card-n").textContent = `${idx + 1} / ${cards.length}`;
+  $("bar").style.width = `${100 * idx / cards.length}%`;
+  $("instr").textContent = `“${c.instruction}”`;
+  $("instr-zh").textContent = lang === "zh" && c.zh ? c.zh : "";
+  $("pic").innerHTML = picture(c.wall_cm);
+  $("wall").textContent = t("wall")(c.wall_cm);
+  document.querySelectorAll("[data-move]").forEach(b => b.classList.toggle("on", pick.move === b.dataset.move));
+  $("q-check").classList.toggle("hidden", pick.move !== "n");
+  $("send").disabled = !(pick.move && pick.sure && (pick.move === "y" || pick.check));
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "error");
+  return data;
+}
+
+async function start(code) {
+  clearTimeout(waitTimer);
+  try { me = await api("/api/start?student=" + encodeURIComponent(code)); }
+  catch (e) { $("code-error").textContent = e.message === "code" ? t("badcode") : t("sorry"); show("s-code"); return; }
+  if (me.session === "closed") { show("s-wait"); waitTimer = setTimeout(() => start(me.student), 5000); return; }
+  cards = me.cards.filter(c => !me.done.includes(c.id));
+  idx = 0;
+  if (!cards.length) return finish();
+  show("s-card"); drawCard();
+}
+
+function finish() {
+  if (me.session === "practice" && !me.exit_done) {
+    $("e-surprised").closest(".step").classList.toggle("hidden", me.group === "screen"); feeling = null; $("e-refused").value = ""; $("e-trust").value = ""; $("e-surprised").value = ""; drawText(); show("s-exit"); return; }
+  $("done-title").textContent = t("thanks");
+  $("done-text").textContent = me.session === "practice" ? t("thanksPractice") : t("thanksTest");
+  show("s-done");
+}
+
+async function send() {
+  const c = cards[idx];
+  $("send").disabled = true;
+  try {
+    const r = await api("/api/answer", {student:me.student, card:c.id, predicted: pick.move === "y" ? "go" : pick.check,
+                                        confidence:pick.sure, why:$("why").value});
+    if (r.actual) {                                // practice: show what the robot did
+      const [i, name, help] = t("checks")[r.actual];
+      $("result").className = "result " + (r.right ? "right" : "wrong");
+      $("res-title").textContent = r.right ? t("right") : t("wrong");
+      $("res-layer").textContent = `${i} ${name}: ${help}`;
+      $("res-reason").textContent = `${t("robotsays")} ${r.reason}`;
+      $("res-think").textContent = r.right ? "" : t("think");
+      $("send").classList.add("hidden");
+      $("s-card").classList.add("locked");          // the answer is sent: it can't be changed now
+      $("robot-step").classList.toggle("hidden", me.group === "screen");
+      $("result").scrollIntoView({behavior:"smooth", block:"start"});
+      speakText(`${r.right ? t("right") : t("wrong")} ${name}. ${help}.`);
+    } else next();
+  } catch (e) {
+    if (e.message === "already") return next();
+    if (e.message === "closed") { $("card-error").textContent = t("closed"); return setTimeout(() => start(me.student), 3000); }
+    $("card-error").textContent = t("sorry"); $("send").disabled = false;
+  }
+}
+
+async function next() {
+  if (me.session === "practice" && real) {          // the hands-on part is evidence too
+    try { await api("/api/robot", {student:me.student, card:cards[idx].id, real, note:$("real-note").value}); } catch {}
+  }
+  idx++; if (idx >= cards.length) finish(); else drawCard(); window.scrollTo(0, 0); }
+
+// ---- read aloud with the Mac's voices (Daniel en-GB, Sinji zh-HK), if the device has them
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  const prefs = lang === "zh" ? ["zh-HK", "yue", "zh-TW", "zh"] : ["en-GB", "en-US", "en"];
+  for (const p of prefs) { const v = vs.find(v => v.lang.toLowerCase().startsWith(p.toLowerCase())); if (v) return v; }
+  return null;
+}
+function speakText(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); const v = pickVoice();
+  if (v) { u.voice = v; u.lang = v.lang; } u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+function readAloud() {
+  if (!$("s-card").classList.contains("hidden") && cards[idx]) {
+    const c = cards[idx];
+    const said = lang === "zh" && c.zh ? c.zh : c.instruction;
+    speakText(`${t("robotgets")} ${said}. ${t("wall")(c.wall_cm)} ${t("q1")}`);
+  } else {
+    const visible = [...document.querySelectorAll("main section:not(.hidden) h2, main section:not(.hidden) h3")].map(e => e.textContent);
+    speakText(visible.join(". "));
+  }
+}
+
+// ---- wiring
+$("lang").onclick = () => { lang = lang === "en" ? "zh" : "en"; localStorage.setItem("lang", lang); drawText(); };
+$("speak").onclick = readAloud;
+$("go").onclick = () => { $("code-error").textContent = ""; start($("code").value.trim()); };
+$("code").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.closest(".locked") && (b.dataset.move || b.dataset.check || b.dataset.sure)) return;
+  if (b.dataset.move) { pick.move = b.dataset.move; if (pick.move === "y") pick.check = null; drawCard(false); }
+  if (b.dataset.check) { pick.check = b.dataset.check; drawText(); }
+  if (b.dataset.sure) { pick.sure = +b.dataset.sure; drawText(); }
+  if (b.dataset.real) { real = b.dataset.real; $("real-note").classList.toggle("hidden", real !== "different"); drawText(); }
+  if (b.dataset.feel) { feeling = b.dataset.feel; drawText(); $("exit-send").disabled = false; }
+});
+$("send").onclick = send;
+$("next").onclick = next;
+$("exit-send").onclick = async () => {
+  $("exit-send").disabled = true;
+  try { await api("/api/exit", {student:me.student, refused:$("e-refused").value, not_trust:$("e-trust").value, surprised:$("e-surprised").value, feeling});
+        me.exit_done = true; finish(); }
+  catch { $("exit-error").textContent = t("sorry"); $("exit-send").disabled = false; }
+};
+
+drawText();   // the code is never remembered: iPads are shared, and the next student must type their own
+</script>
+</body>
+</html>
