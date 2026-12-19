@@ -1,0 +1,7 @@
+# Student answers are personal data: never commit them.
+results/
+logs/
+__pycache__/
+.venv/
+.pytest_cache/
+.DS_Store

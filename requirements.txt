@@ -1,0 +1,4 @@
+# The simulator, the game and the analysis need only Python 3.10+ (no packages).
+pytest
+# On the Raspberry Pi, for the real robot:
+buildhat; platform_machine == "aarch64"
