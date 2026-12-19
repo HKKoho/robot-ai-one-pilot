@@ -24,12 +24,13 @@ Before adding a file, a feature or a lesson, ask:
 
 - The trust robot: the AI suggests → words check → move list → rules check → sensor check → the Director (a human) can always stop it → the audit log records it.
 - Typed instructions. The simulator, and one real LEGO robot per group.
-- The bench test, the *Be the validator* game, the written test, the four sessions, consent forms, the analysis.
+- The bench test, the *Be the validator* game (in the browser for students, with a teacher page), the written test, exit tickets, the observation sheet, the four sessions, consent forms, the analysis.
+- The **robot group vs screen-only group** comparison: the evidence for why the robot is needed.
 - An optional language-model demo (`talk --ai`) to show that the AI's suggestion is never trusted alone. The measured game never uses it.
 
 ## Out (they live in [robot-ai-one-junior](https://github.com/HKKoho/robot-ai-one-junior))
 
-Voice and gesture control · Teachable Machine · Docker · ROS 2 · reinforcement learning · federated learning · several robots working together · Jetson / STM32 · TensorFlow.js · a web app · new robot kits · the 16-lesson course.
+Voice and gesture control · Teachable Machine · Docker · ROS 2 · reinforcement learning · federated learning · several robots working together · Jetson / STM32 · TensorFlow.js · the 16-lesson course's Robot Lab · new robot kits · logins, accounts or cloud hosting.
 
 ## During the study: freeze
 

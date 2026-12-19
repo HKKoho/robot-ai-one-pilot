@@ -22,7 +22,7 @@ from .cards import PRACTICE, TEST, Card
 from .outcome import LAYERS, outcome
 
 FIELDS = ["time", "student", "session", "card", "instruction", "wall_cm", "predicted", "confidence",
-          "actual", "sim_actual", "robot", "move_correct", "layer_correct"]
+          "actual", "sim_actual", "robot", "move_correct", "layer_correct", "why"]
 SESSIONS = ("pre", "practice", "post")
 STUDENT = re.compile(r"^[A-Z]{1,3}\d{1,3}$")       # S07, B12: a code, never a name
 CHOICES = {"1": "words", "2": "moves", "3": "rules", "4": "sensor"}
