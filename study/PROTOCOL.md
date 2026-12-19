@@ -49,6 +49,7 @@ The claim is *"how to trust AI **with a robot**"*. Without RQ6 the evidence coul
 |---|---|---|
 | 4+ weeks before | School approval; consent forms out | Principal, teacher |
 | 2 weeks before | Bench test every robot; fix; commit evidence | Teacher |
+| 2 weeks before | **Tryout** with 2–3 students from outside the class ([TRYOUT.md](TRYOUT.md)); fix, then freeze | Teacher, 2nd adult |
 | 1 week before | Collect consent; give each consenting student a code (S01, S02 …) on paper | Teacher |
 | 1 week before | Draw lots for robot and screen-only groups; write `results/groups.csv` | Teacher |
 | Session 0 (15 min) | Pre-test: game + written test | Students |

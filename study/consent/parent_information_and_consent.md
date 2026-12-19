@@ -41,6 +41,9 @@
 ☐ I do not agree. (My child will still take part in the lessons.)
 　我不同意。（我的子女仍會參與課堂。）
 
+☐ Tryout only: my child helps try out the lessons before the class. Their answers are used only to improve the lessons, not in the study.
+　只限試行：我的子女在正式課堂前協助試行。其答案只用於改善課堂，不會用於研究。
+
 Child's name 學生姓名: ______________________  Class 班別: ________
 
 Parent/guardian 家長／監護人: ______________________  Signature 簽名: ______________  Date 日期: __________

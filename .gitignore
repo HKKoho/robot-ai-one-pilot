@@ -1,5 +1,6 @@
 # Student answers are personal data: never commit them.
 results/
+results-*/
 logs/
 __pycache__/
 .venv/
