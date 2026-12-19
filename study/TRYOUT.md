@@ -2,6 +2,45 @@
 
 **Purpose:** find out whether everything *works* (devices, Wi-Fi, robots, timing, wording) before 10 students depend on it. **It is not evidence of learning.** Its answers are kept apart and never go in the report.
 
+## The steps at a glance
+
+**Two weeks before**
+
+1. **Choose 3 students** the same age as the class, but not from it. Give them codes X01, X02, X03. ([§1](#1-who))
+2. **Get parents' permission**, using the "tryout only" box on the consent form.
+3. **Book the real room**, and check you can use the school Wi-Fi and 3 school devices.
+4. **Find a second adult** to observe and time.
+
+**The week before**
+
+5. **Bench-test 2 robots** (`python3.12 trust.py bench` on each Pi), and fix anything that fails. ([HARDWARE.md](../HARDWARE.md))
+6. **Prepare the Mac:** create `results-tryout/groups.csv` (X01 and X02 robot, X03 screen). ([§2](#2-where-and-with-what))
+7. **Print** the answer sheet, written test and observation sheet, as backups.
+
+**On the day, before students arrive (30 min)**
+
+8. **Mark the floor** with tape at 20, 25, 30, 40, 50, 60, 70 and 80 cm. Charge the robots and the Mac.
+9. **Start the server:** `python3.12 trust.py web --results results-tryout`. Open the address it prints on all 3 school devices, and `http://localhost:8090/teacher` on the Mac.
+10. **Test one card yourself** on a device, from the code screen to the answer, so you know the school Wi-Fi works.
+
+**With the students (75 min)** ([§3](#3-the-plan-about-75-minutes))
+
+11. **Connect** (10 min): they type their codes. Time how long it takes.
+12. **Pre-test** (15 min): open **Pre** on the teacher page. One student thinks aloud on 3–4 cards.
+13. **Break** (5 min): the observer writes down problems.
+14. **Real-robot practice** (30 min): open **Practice**, lesson 3. The robot students try each card on the robot and tap same or different.
+15. **Exit ticket** (5 min): it appears on their devices at the end of practice.
+16. **Talk with them** (10 min): the six questions in [§4](#4-ask-them-afterwards-10-min). Write their answers down.
+
+**Afterwards (the same week)**
+
+17. **Check the data:** `python3.12 trust.py report --results results-tryout` runs, and `results-tryout/` holds game, robot and exit files.
+18. **Go or no-go:** tick the checklist in [§5](#5-go-or-no-go-for-the-class). Any no means fix it and try again.
+19. **Make your last changes** to wording, cards or timing, and record them at the end of this page. ([§6](#6-what-changes-are-allowed-after-the-tryout))
+20. **Freeze everything** before the class's pre-test.
+
+The sections below give the details of each step.
+
 ## 1. Who
 
 - **3 students, the same age as the class**, but **not from the class you will study.** They will see the 12 test cards: if they are in the study later, their pre-test is spoiled.
